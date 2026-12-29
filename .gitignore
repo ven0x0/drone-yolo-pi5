@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+raw/
+dataset/
+runs/
+*.pt
+*.zip
+*_ncnn_model/
+.env

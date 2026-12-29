@@ -1,0 +1,2 @@
+ultralytics>=8.4.100,<9
+albumentations>=2.0.8,<3
