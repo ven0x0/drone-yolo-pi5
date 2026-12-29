@@ -19,9 +19,21 @@ class ConversionTests(unittest.TestCase):
         self.assertEqual(labels(XML.replace(BOX, BOX * 2)), labels(XML) * 2)
 
     def test_invalid(self):
-        for bad in ("nan", "101", "10"):
+        for bad in ("nan", "102", "9"):
             with self.assertRaises(ValueError):
                 labels(XML.replace(">50</xmax>", f">{bad}</xmax>"))
+
+    def test_one_pixel_overflow(self):
+        edge = XML.replace("50</xmax>", "100</xmax>").replace("30</ymax>", "50</ymax>")
+        overflow = edge.replace("100</xmax>", "101</xmax>").replace("50</ymax>", "51</ymax>")
+        self.assertEqual(labels(overflow), labels(edge))
+
+    def test_zero_area_keeps_other_objects(self):
+        flat = BOX.replace("30</ymax>", "10</ymax>")
+        with self.assertWarnsRegex(UserWarning, "zero-area"):
+            self.assertEqual(labels(XML.replace(BOX, flat + BOX)), labels(XML))
+        with self.assertWarns(UserWarning), self.assertRaises(ValueError):
+            labels(XML.replace(BOX, flat))
 
     def test_archives(self):
         with tempfile.TemporaryDirectory() as tmp:
