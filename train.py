@@ -1,5 +1,6 @@
 """Fine-tune a single-class detector on Raspberry Pi CPU or a CUDA GPU."""
 import argparse
+import sys
 from pathlib import Path
 
 # Change this checkpoint to train a different detector.
@@ -28,15 +29,35 @@ def main():
     parser.add_argument("--epochs", type=int, default=60)
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--workers", type=int, default=0)
+    parser.add_argument("--pin-memory", action=argparse.BooleanOptionalAction,
+                        default=sys.platform != "win32",
+                        help="Pin CPU batches before GPU transfer (off on Windows)")
     parser.add_argument("--fraction", type=float, default=1.0)
     args = parser.parse_args()
     if not args.data.is_file():
         parser.error("Dataset missing. Run python prepare.py first.")
     from ultralytics import YOLO
+    from ultralytics.models.yolo.detect import DetectionTrainer
+    from ultralytics.data import build_dataloader
+    from ultralytics.utils.torch_utils import torch_distributed_zero_first
+
+    class UnpinnedTrainer(DetectionTrainer):
+        """Avoid CUDA mapping failures in the Windows pin-memory thread."""
+
+        def get_dataloader(self, dataset_path, batch_size=16, rank=0, mode="train"):
+            """Load both training and validation batches in regular CPU memory."""
+            with torch_distributed_zero_first(rank):
+                dataset = self.build_dataset(dataset_path, mode, batch_size)
+            return build_dataloader(
+                dataset, batch=batch_size, workers=self.args.workers,
+                shuffle=mode == "train" and not dataset.rect,
+                rank=rank, pin_memory=False,
+            )
 
     model = YOLO(args.model)
     print(f"Starting weights: {args.model}")
-    model.train(data=str(args.data.resolve()), device=args.device, batch=args.batch,
+    model.train(trainer=None if args.pin_memory else UnpinnedTrainer,
+                data=str(args.data.resolve()), device=args.device, batch=args.batch,
                 augmentations=[] if args.no_effects else camera_effects(),
                 hsv_v=0.30, hsv_s=0.25, degrees=5, scale=0.25, fliplr=0.5,
                 mosaic=0.25, close_mosaic=min(10, args.epochs // 5),

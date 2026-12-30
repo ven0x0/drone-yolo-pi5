@@ -20,6 +20,12 @@ python prepare.py
 python train.py --device 0 --batch 8 --epochs 60
 ```
 
+On Windows, pinned memory is disabled for both training and validation to avoid CUDA mapping errors. GPU acceleration stays enabled with `--device 0`. For an RTX 5080, try:
+
+```powershell
+python train.py --device 0 --batch 32 --epochs 100 --workers 2
+```
+
 For a quick CPU trial on the Pi, use `python train.py --epochs 1 --fraction 0.01`. Run `python train.py` for full CPU training. A GPU is recommended for longer runs.
 
 Training varies brightness, saturation, scale and rotation. Mild blur and noise simulate camera conditions. Use `--no-effects` to compare runs with and without blur and noise.
